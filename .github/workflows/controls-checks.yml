@@ -46,22 +46,19 @@ jobs:
               headers={"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
                        "Content-Type": "application/json", "Accept": "application/json"},
           )
+          class UnexpectedModelReply(ValueError):
+              pass
+
+          status = None
           try:
               with urllib.request.urlopen(req, timeout=25) as response:
-                  raw = response.read()
-                  print(f"::notice::Models status={response.status} type={response.headers.get_content_type()} bytes={len(raw)} body={raw[:16]!r}")
-                  if response.headers.get_content_type() == "application/json":
-                      text = json.loads(raw)["choices"][0]["message"]["content"]
-                  else:
-                      text = raw.decode("utf-8", "replace")
-                  valid = "lamp" in text.lower()
-          except urllib.error.HTTPError as exc:
-              print(f"::error::GitHub Models request failed with HTTP {exc.code}.")
-              raise SystemExit(1) from None
+                  status = response.status
+                  text = json.load(response)["choices"][0]["message"]["content"]
+              if not isinstance(text, str) or text.strip().lower().rstrip(".") != "lamp":
+                  raise UnexpectedModelReply
           except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-              print(f"::error::GitHub Models returned no usable synthetic response ({type(exc).__name__}).")
+              if isinstance(exc, urllib.error.HTTPError):
+                  status = exc.code
+              print(f"::error::{type(exc).__name__} HTTP {status if status is not None else 'unavailable'}")
               raise SystemExit(1) from None
-          if not valid:
-              print("::error::GitHub Models returned an empty synthetic response.")
-              raise SystemExit(1)
           PY

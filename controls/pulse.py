@@ -1,4 +1,10 @@
-"""Build the pinned pulse from the current work board and dated Git history."""
+"""Build the pulse from the work board and log.
+
+A full UTC timestamp in a LOG entry takes precedence. Date-only legacy entries
+and board rows fall back to the blamed commit's author time. An ordinary rebase
+preserves author time, though rewrites that change authorship can change the
+fallback. Use timestamped LOG entries for authoritative activity times.
+"""
 import re
 import subprocess
 from datetime import UTC, datetime, timedelta
@@ -12,7 +18,7 @@ def line_times(path):
         ["git", "blame", "--line-porcelain", "--", path], text=True
     )
     for line in blame.splitlines():
-        if line.startswith("committer-time "):
+        if line.startswith("author-time "):
             timestamp = datetime.fromtimestamp(int(line.split()[1]), UTC)
         elif line.startswith("\t"):
             yield line[1:], timestamp
@@ -21,9 +27,11 @@ def line_times(path):
 def build(now):
     last_steps = {}
     for line, timestamp in line_times("LOG.md"):
-        match = re.match(r"- \d{4}-\d\d-\d\d \| ([^|]+) \|", line)
+        match = re.match(r"- (?P<date>\d{4}-\d\d-\d\d)(?P<time>T\d\d:\d\d:\d\dZ)? \| (?P<task>[^|]+) \|", line)
         if match:
-            task_id = match[1].strip()
+            task_id = match["task"].strip()
+            if match["time"]:
+                timestamp = datetime.fromisoformat(match["date"] + match["time"])
             last_steps[task_id] = max(timestamp, last_steps.get(task_id, timestamp))
 
     handoff = Path("HANDOFF.md").read_text().split("\nOpen work\n", maxsplit=1)[0]

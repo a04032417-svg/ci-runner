@@ -39,7 +39,7 @@ def _norm(s):
 
 
 def check(lims, cand, out):
-    """Keep a 'disclosed' verdict only if its quote is really in the passages for that limitation."""
+    """Keep a disclosed verdict only when the quote matches the cited passage."""
     res = {}
     for v in (out or {}).get("limitations", []):
         res[str(v.get("id"))] = v
@@ -48,7 +48,8 @@ def check(lims, cand, out):
         v = res.get(str(lim["id"]), {})
         verdict = str(v.get("verdict", "absent")).lower()
         q = _norm(v.get("quote"))
-        found = bool(q) and len(q.split()) >= 3 and any(q in _norm(p["text"]) for p in ps)
+        cited = next((p for i, p in enumerate(ps, 1) if v.get("passage") == f"P{lim['id']}.{i}"), None)
+        found = cited is not None and len(q.split()) >= 3 and f" {q} " in f" {_norm(cited['text'])} "
         if verdict == "disclosed" and not found:
             verdict = "unsupported"
         rows.append({"id": lim["id"], "verdict": verdict, "quote_ok": found, "quote": (v.get("quote") or "")[:300], "why": (v.get("why") or "")[:300]})
