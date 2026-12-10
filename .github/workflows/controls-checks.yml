@@ -24,6 +24,7 @@ jobs:
   models:
     if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'pilot/synthetic-controls')
     permissions:
+      contents: read
       models: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -37,7 +38,7 @@ jobs:
           import os
           import urllib.error
           import urllib.request
-          payload = {"model": "openai/gpt-4.1-mini", "max_tokens": 8,
+          payload = {"model": "openai/gpt-4.1-mini", "max_tokens": 32,
                      "messages": [{"role": "user", "content": "Reply with the word lamp."}]}
           req = urllib.request.Request(
               "https://models.github.ai/inference/chat/completions",
@@ -51,8 +52,8 @@ jobs:
           except urllib.error.HTTPError as exc:
               print(f"::error::GitHub Models request failed with HTTP {exc.code}.")
               raise SystemExit(1) from None
-          except (OSError, ValueError, KeyError, IndexError, TypeError):
-              print("::error::GitHub Models returned no usable synthetic response.")
+          except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+              print(f"::error::GitHub Models returned no usable synthetic response ({type(exc).__name__}).")
               raise SystemExit(1) from None
           if not valid:
               print("::error::GitHub Models returned an empty synthetic response.")
