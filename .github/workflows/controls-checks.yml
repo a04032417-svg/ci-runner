@@ -49,7 +49,7 @@ jobs:
           try:
               with urllib.request.urlopen(req, timeout=25) as response:
                   raw = response.read()
-                  print(f"::notice::Models status={response.status} type={response.headers.get_content_type()} bytes={len(raw)}")
+                  print(f"::notice::Models status={response.status} type={response.headers.get_content_type()} bytes={len(raw)} body={raw[:16]!r}")
                   if response.headers.get_content_type() == "application/json":
                       text = json.loads(raw)["choices"][0]["message"]["content"]
                   else:
