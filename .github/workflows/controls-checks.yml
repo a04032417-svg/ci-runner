@@ -49,9 +49,12 @@ jobs:
               with urllib.request.urlopen(req, timeout=25) as response:
                   valid = bool(json.load(response)["choices"][0]["message"]["content"])
           except urllib.error.HTTPError as exc:
-              raise SystemExit(f"GitHub Models request failed with HTTP {exc.code}.") from None
+              print(f"::error::GitHub Models request failed with HTTP {exc.code}.")
+              raise SystemExit(1) from None
           except (OSError, ValueError, KeyError, IndexError, TypeError):
-              raise SystemExit("GitHub Models returned no usable synthetic response.") from None
+              print("::error::GitHub Models returned no usable synthetic response.")
+              raise SystemExit(1) from None
           if not valid:
-              raise SystemExit("GitHub Models returned an empty synthetic response.")
+              print("::error::GitHub Models returned an empty synthetic response.")
+              raise SystemExit(1)
           PY
