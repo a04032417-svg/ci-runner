@@ -44,13 +44,17 @@ jobs:
               "https://models.github.ai/inference/chat/completions",
               data=json.dumps(payload).encode(),
               headers={"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
-                       "Content-Type": "application/json", "Accept": "application/vnd.github+json"},
+                       "Content-Type": "application/json", "Accept": "application/json"},
           )
           try:
               with urllib.request.urlopen(req, timeout=25) as response:
                   raw = response.read()
                   print(f"::notice::Models status={response.status} type={response.headers.get_content_type()} bytes={len(raw)}")
-                  valid = bool(json.loads(raw)["choices"][0]["message"]["content"])
+                  if response.headers.get_content_type() == "application/json":
+                      text = json.loads(raw)["choices"][0]["message"]["content"]
+                  else:
+                      text = raw.decode("utf-8", "replace")
+                  valid = "lamp" in text.lower()
           except urllib.error.HTTPError as exc:
               print(f"::error::GitHub Models request failed with HTTP {exc.code}.")
               raise SystemExit(1) from None
