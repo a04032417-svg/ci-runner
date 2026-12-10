@@ -48,7 +48,9 @@ jobs:
           )
           try:
               with urllib.request.urlopen(req, timeout=25) as response:
-                  valid = bool(json.load(response)["choices"][0]["message"]["content"])
+                  raw = response.read()
+                  print(f"::notice::Models status={response.status} type={response.headers.get_content_type()} bytes={len(raw)}")
+                  valid = bool(json.loads(raw)["choices"][0]["message"]["content"])
           except urllib.error.HTTPError as exc:
               print(f"::error::GitHub Models request failed with HTTP {exc.code}.")
               raise SystemExit(1) from None
