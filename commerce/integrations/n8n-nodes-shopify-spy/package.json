@@ -1,0 +1,17 @@
+{
+  "name": "n8n-nodes-shopify-spy",
+  "version": "1.0.0",
+  "description": "n8n node for Shopify Spy: Shopify competitor intelligence (best sellers, rising products, suppliers, profit maths, trust score, alerts).",
+  "keywords": ["n8n-community-node-package", "shopify", "competitor", "ecommerce", "intelligence"],
+  "license": "MIT",
+  "main": "index.js",
+  "scripts": { "build": "tsc" },
+  "files": ["dist"],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": ["dist/credentials/ShopifySpyApi.credentials.js"],
+    "nodes": ["dist/nodes/ShopifySpy/ShopifySpy.node.js"]
+  },
+  "devDependencies": { "n8n-workflow": "^1.82.0", "typescript": "^5.6.0" },
+  "peerDependencies": { "n8n-workflow": "*" }
+}
