@@ -1,0 +1,64 @@
+name: Synthetic controls checks
+on:
+  pull_request:
+    paths: ['controls/**', '.github/workflows/controls-checks.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise synthetic judge and pulse
+        run: |
+          python3 -m unittest discover -s controls > "$RUNNER_TEMP/controls.log" 2>&1 || {
+            echo 'Synthetic controls check failed.'
+            exit 1
+          }
+  models:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'pilot/synthetic-controls')
+    permissions:
+      contents: read
+      models: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe GitHub Models with a synthetic prompt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          payload = {"model": "openai/gpt-4.1-mini", "max_tokens": 32,
+                     "messages": [{"role": "user", "content": "Reply with the word lamp."}]}
+          req = urllib.request.Request(
+              "https://models.github.ai/inference/chat/completions",
+              data=json.dumps(payload).encode(),
+              headers={"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+                       "Content-Type": "application/json", "Accept": "application/json"},
+          )
+          class UnexpectedModelReply(ValueError):
+              pass
+
+          status = None
+          try:
+              with urllib.request.urlopen(req, timeout=25) as response:
+                  status = response.status
+                  text = json.load(response)["choices"][0]["message"]["content"]
+              if not isinstance(text, str) or text.strip().lower().rstrip(".") != "lamp":
+                  raise UnexpectedModelReply
+          except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+              if isinstance(exc, urllib.error.HTTPError):
+                  status = exc.code
+              print(f"::error::{type(exc).__name__} HTTP {status if status is not None else 'unavailable'}")
+              raise SystemExit(1) from None
+          PY
