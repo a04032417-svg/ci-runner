@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "es2021", "module": "commonjs", "lib": ["es2021"], "outDir": "dist", "rootDir": ".",
+    "strict": true, "esModuleInterop": true, "skipLibCheck": true, "declaration": false
+  },
+  "include": ["nodes/**/*.ts", "credentials/**/*.ts"]
+}

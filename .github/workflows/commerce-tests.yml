@@ -1,0 +1,61 @@
+name: Commerce snapshot checks
+on:
+  pull_request:
+    paths: ['commerce/**', '.github/workflows/commerce-tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: commerce
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify snapshot and install dependencies
+        run: |
+          sha256sum --quiet --check SHA256SUMS
+          pip install -r requirements-dev.txt > "$RUNNER_TEMP/pip.log" 2>&1 || {
+            echo 'Dependency installation failed.'
+            exit 1
+          }
+      - name: Lint and run fixture tests
+        run: |
+          ruff check . > "$RUNNER_TEMP/lint.log" 2>&1 || { echo 'Lint failed.'; exit 1; }
+          pytest -q > "$RUNNER_TEMP/tests.log" 2>&1 || { echo 'Commerce fixture tests failed.'; exit 1; }
+          python runtimes/api/export_openapi.py > "$RUNNER_TEMP/api.log" 2>&1 || { echo 'OpenAPI export failed.'; exit 1; }
+          python -c 'import runtimes.api.app, runtimes.mcp.server, commerce_intel.engine' > "$RUNNER_TEMP/imports.log" 2>&1 || {
+            echo 'Runtime imports failed.'
+            exit 1
+          }
+  n8n:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: commerce/integrations/n8n-nodes-shopify-spy
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify snapshot
+        run: (cd ../.. && sha256sum --quiet --check SHA256SUMS)
+      - name: Compile n8n node
+        run: |
+          npm ci --no-audit --no-fund --ignore-scripts > "$RUNNER_TEMP/npm.log" 2>&1 || {
+            echo 'Node dependency installation failed.'
+            exit 1
+          }
+          npm run build > "$RUNNER_TEMP/build.log" 2>&1 || { echo 'n8n build failed.'; exit 1; }
